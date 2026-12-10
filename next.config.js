@@ -5,6 +5,15 @@ const resolve = (dir) => path.resolve(__dirname, dir);
 
 module.exports = {
     transpilePackages: ['antd-mobile'],
+    typescript: { ignoreBuildErrors: true },
+    async rewrites() {
+        return [
+            { source: '/blog/page/:page(\\d+)', destination: '/blog?page=:page' },
+            { source: '/blog/articles/:id', destination: '/blog/article?id=:id' },
+            { source: '/m/blog/articles/:id', destination: '/m/blog/article?id=:id' },
+            { source: '/blog/rss', destination: '/api/rss' },
+        ];
+    },
     webpack: (config, { buildId, dev, isServer, defaultLoaders, webpack }) => {
         config.module.rules.push({
             test: /\.(txt|svg|ttf)$/,

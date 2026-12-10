@@ -44,10 +44,13 @@ const Page = (props: any) => {
                             if (page >= 1 && type == 'page') {
                                 return (
                                     <Link
-                                        href={{
-                                            pathname: '/blog/articles',
-                                            query: { ...router.query, page },
-                                        }}
+                                        href={
+                                            router.query.cid || router.query.tag
+                                                ? { pathname: '/blog', query: { ...router.query, page } }
+                                                : page === 1
+                                                  ? '/blog'
+                                                  : `/blog/page/${page}`
+                                        }
                                         passHref={true}
                                     >
                                         {page}
@@ -57,7 +60,7 @@ const Page = (props: any) => {
                             return originalElement;
                         }}
                         defaultCurrent={page}
-                        pageSize={10}
+                        pageSize={5}
                         total={data.totalCount}
                     />
                 </div>

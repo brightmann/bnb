@@ -126,7 +126,7 @@ export const appApi = createApi({
             }
         >({
             query: (params) => {
-                const { page = 1, limit = 10, filter = { cid: '', tag: '' } } = params;
+                const { page = 1, limit = 5, filter = { cid: '', tag: '' } } = params;
                 const query = { limit, page };
                 if (filter.cid) {
                     Object.assign(query, {

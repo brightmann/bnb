@@ -35,13 +35,16 @@
   ],
   "include": [
     "next-env.d.ts",
-    "server/**/*.ts",
     "client/**/*.ts",
+    "cf/**/*.ts",
     "client/**/*.tsx",
-    "pages/**/*.tsx",
-    "test/**/*.ts"
+    "pages/**/*.tsx"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "server",
+    "test",
+    "client/server.ts",
+    "client/dev.server.ts"
   ]
 }

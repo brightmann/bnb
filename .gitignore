@@ -57,3 +57,7 @@ public/static/*
 dist-server
 
 .npmrc
+
+.open-next
+.wrangler
+.dev.vars
