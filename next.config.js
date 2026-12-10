@@ -19,6 +19,8 @@ module.exports = {
     ]; },
     transpilePackages: ['antd-mobile'],
     webpack: (config, { buildId, dev, isServer, defaultLoaders, webpack }) => {
+        // Nest and Mongoose inspect class names and constructor source at runtime.
+        if (isServer) config.optimization.minimize = false;
         config.module.rules.push({
             test: /\.(txt|svg|ttf)$/,
             type: 'asset',
