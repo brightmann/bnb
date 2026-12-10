@@ -566,7 +566,7 @@ route('DELETE', '/files', ['admin'], async () => ({ deletedCount: 0 }));
 
 // captcha: SVG image, answer kept in a signed cookie
 const CAP_CHARS = '23456789abcdefghjkmnpqrstuvwxyz';
-route('GET', '/files/captcha', null, async () => {
+route('GET', '/files/captcha', null, async ({ req }) => {
     let code = '';
     let glyphs = '';
     for (let i = 0; i < 4; i++) {
@@ -583,7 +583,10 @@ route('GET', '/files/captcha', null, async () => {
         lines += `<line x1="${r() % 120}" y1="${r() % 40}" x2="${r() % 120}" y2="${r() % 40}" stroke="rgb(${r() % 200},${r() % 200},${r() % 200})" stroke-width="1"/>`;
     }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40"><rect width="120" height="40" fill="#f1f1f1"/>${lines}${glyphs}</svg>`;
-    const tok = await signToken({ c: code }, '10m');
+    // Keep the last few codes: the login page can request the image twice (SSR + hydration).
+    const prev = await readToken(req.cookies.cap);
+    const codes: string[] = [...((prev?.cs as string[]) || []), code].slice(-4);
+    const tok = await signToken({ cs: codes }, '10m');
     return { status: 200, text: svg, contentType: 'image/svg+xml', cookies: [cookie('cap', tok, { maxAge: 600, httpOnly: true })] } as ApiResponse;
 });
 
@@ -613,7 +616,7 @@ async function issueLogin(db: Db, req: ApiRequest, u: Row, type: string): Promis
 route('POST', '/user/auth/login', null, async ({ db, req }) => {
     const b = req.body ?? {};
     const cap = await readToken(req.cookies.cap);
-    if (!cap || !b.captcha || String(b.captcha).toLowerCase() !== String(cap.c).toLowerCase()) {
+    if (!cap || !b.captcha || !((cap.cs as string[]) || []).includes(String(b.captcha).toLowerCase())) {
         throw bad('验证码输入有误，请重新检查后再登陆');
     }
     const pw = decryptClientPassword(String(b.password ?? ''));
