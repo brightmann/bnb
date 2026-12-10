@@ -64,17 +64,7 @@ export const AppFooter = () => {
                         </a>
                     </div>
                 </div>
-                <div className={style.invite}>
-                    <h3 className={style.inviteTitle}>
-                        博客由腾讯云提供云服务器支持，点击下方链接购买服务器有优惠，博主也会从中受益，谢谢支持。
-                    </h3>
-                    <a
-                        href="https://curl.qcloud.com/Fmz3Mj1W"
-                        style={{ position: 'relative', display: 'block', height: 62, margin: '0 auto' }}
-                    >
-                        <img src={bannerjpg.src} style={{ width: '100%' }} alt="" />
-                    </a>
-                </div>
+               
             </div>
         </footer>
     );
