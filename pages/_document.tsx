@@ -27,8 +27,8 @@ class MyDocument extends Document {
         if (request && isServerSide()) {
             let ip =
                 ((request.headers['x-forwarded-for'] ||
-                    request.connection.remoteAddress ||
-                    request.socket.remoteAddress) as string) || undefined;
+                    request.headers['cf-connecting-ip'] ||
+                    request.socket?.remoteAddress) as string) || undefined;
             if (ip && ip.split(',').length > 0) {
                 ip = ip.split(',')[0];
             }
@@ -49,7 +49,6 @@ class MyDocument extends Document {
                             __html: `</script>${extractStyle(cache)}<script>`,
                         }}
                     />
-                    <script async src="//cdn.embedly.com/widgets/platform.js"></script>
                 </>
             ),
         };
