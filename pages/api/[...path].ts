@@ -12,7 +12,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (Array.isArray(path) && path.join('/') === 'feed') req.url = '/blog/rss';
         app.getHttpAdapter().getInstance()(req, res);
     } catch (err) {
-        console.error('bnb API startup failed:', err instanceof Error ? err.name : 'UnknownError');
+        const failure = err instanceof Error ? err : new Error('Unknown startup failure');
+        const flags = ['MONGODB_HOST', 'MONGODB_USER', 'MONGODB_DB_PASSWORD', 'JWT_TOKEN_SECRET_KEY', 'SESSION_SECRET_KEY', 'BNB_ADMIN_PASSWORD'];
+        const missing = flags.filter((key) => !process.env[key]);
+        const known = /^(?:Missing (?:or invalid bnb Atlas connection settings|production secret: [A-Z_]+|bnb admin initialization password)|Cannot find module '[a-zA-Z0-9_@./-]+')/.exec(failure.message);
+        console.error('bnb API startup failed:', failure.name, known?.[0] || 'see sanitized stack',
+            { missing, frames: failure.stack?.split('\n').slice(1, 5) });
         res.status(503).json({ message: 'Blog API unavailable' });
     }
 }
