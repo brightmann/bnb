@@ -9,7 +9,7 @@ const resolve = (dir) => path.resolve(__dirname, dir);
 
 module.exports = {
     serverExternalPackages: Object.keys(dependencies).filter((name) => !bundled.includes(name)),
-    experimental: { cpus: 1, webpackBuildWorker: true },
+    experimental: { cpus: 1, webpackBuildWorker: true, esmExternals: 'loose' },
     outputFileTracingIncludes: { '/api/**': ['./node_modules/@napi-rs/canvas-linux-x64-gnu/**/*', './node_modules/@canvas-fonts/helveticaneue/**/*'] },
     async redirects() { return [{ source: '/', destination: '/blog', permanent: false }]; },
     async rewrites() { return [
