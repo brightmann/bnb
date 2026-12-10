@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 import { Model } from 'mongoose';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CategoryDocument, Category } from '../../models/category.model';
-import { isEmpty, isEqual, omit } from 'lodash';
+import { escapeRegExp, isEqual, omit } from 'lodash';
 import { IArticelModel, Article } from '@blog/server/models/article.model';
 import { InjectModel } from '@nestjs/mongoose';
 import sanitizeHtml from 'sanitize-html';
@@ -61,8 +61,10 @@ export class ArticleService {
             runValidators: true,
         });
         if (!article) {
-            if (await this.draftModel.findById(_id)) {
-                return await this.create({ _id, ...data });
+            if (await this.draftModel.exists({ _id })) {
+                const created = await this.create({ _id, ...data });
+                await this.draftModel.deleteOne({ _id });
+                return created;
             }
             throw new BadRequestException('找不到该文章！');
         }
@@ -84,10 +86,10 @@ export class ArticleService {
         const { page = 1, limit = 5 } = options;
         const query = {
             isDeleted: false,
-            ...(options.title ? { title: new RegExp(options.title) } : {}),
+            ...(options.title ? { title: new RegExp(escapeRegExp(options.title)) } : {}),
             ...(options.cid ? { category: options.cid } : {}),
             ...(options.isDraft === false ? { isDraft: options.isDraft } : {}),
-            ...(options.tag ? { tags: { $elemMatch: { $regex: new RegExp(options.tag, 'i') } } } : {}),
+            ...(options.tag ? { tags: { $elemMatch: { $regex: new RegExp(escapeRegExp(options.tag), 'i') } } } : {}),
         };
         const { docs, totalDocs } = await this.articleModel.paginate(query, {
             page,

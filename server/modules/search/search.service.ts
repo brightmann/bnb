@@ -1,3 +1,4 @@
+import { escapeRegExp } from 'lodash';
 import { Injectable } from '@nestjs/common';
 import { Article, IArticelModel } from '../../models/article.model';
 import { QueryRules } from '../../utils/mongoose.query.util';
@@ -10,7 +11,7 @@ export class SearchService {
     public async getArticleList(options: { key?: string }): Promise<{ items: Article[]; totalCount: number }> {
         if (options.key) {
             const q = new QueryRules(options, {
-                key: (str: string) => ({ title: new RegExp(str) }),
+                key: (str: string) => ({ title: new RegExp(escapeRegExp(str.slice(0, 80))) }),
             }).generateQuery();
             const res = await this.articleModel.paginate(
                 { ...q, isDeleted: false, isDraft: false },

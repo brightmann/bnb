@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards, Post, Put } from '@nestjs/common';
+import { Controller, Delete, Get, UseGuards, Post, Put } from '@nestjs/common';
 import { DraftService } from './draft.service';
 import { Roles } from '../../decorators/roles.decorator';
 import { RolesGuard } from '../../guards/roles.guard';
@@ -46,6 +46,12 @@ export class DraftController {
         }
     ) {
         return this.draftService.getList(query);
+    }
+
+    @Delete('/drafts/:id')
+    @Roles('admin')
+    public async delete(@ZodParam(objectIdSchema) params: { id: string }) {
+        return this.draftService.deleteDraft(params.id);
     }
 
     @Get('/drafts/:id')

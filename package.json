@@ -193,7 +193,7 @@
     "@nestjs/core": {
       "path-to-regexp": "8.4.2"
     },
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.2",
     "flatted": "3.6.1",
     "jws": "3.2.3",
     "@babel/runtime": "7.29.17"

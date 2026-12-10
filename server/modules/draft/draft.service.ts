@@ -36,6 +36,12 @@ export class DraftService {
         };
     }
 
+    async deleteDraft(id: string) {
+        const result = await this.draftModel.deleteOne({ _id: id });
+        if (!result.deletedCount) throw new NotFoundException();
+        return { deleted: true };
+    }
+
     async getDraft(id: string) {
         const draft = await this.draftModel.findById(id);
         if (isEmpty(draft)) {
