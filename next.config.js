@@ -1,9 +1,22 @@
 /* eslint-disable */
 const path = require('path');
+const { dependencies } = require('./package.json');
 
 const resolve = (dir) => path.resolve(__dirname, dir);
 
 module.exports = {
+    serverExternalPackages: Object.keys(dependencies).filter((name) => !['antd', 'rxjs'].includes(name)),
+    experimental: { cpus: 1, webpackBuildWorker: true },
+    outputFileTracingIncludes: { '/api/**': ['./node_modules/@napi-rs/canvas-linux-x64-gnu/**/*', './node_modules/@canvas-fonts/helveticaneue/**/*'] },
+    async redirects() { return [{ source: '/', destination: '/blog', permanent: false }]; },
+    async rewrites() { return [
+        { source: '/blog/rss', destination: '/api/feed' },
+        { source: '/blog/articles/:id', destination: '/blog/article?id=:id' },
+        { source: '/m/blog/articles/:id', destination: '/m/blog/article?id=:id' },
+        { source: '/blog/page/:page(\\d+)', destination: '/blog?page=:page' },
+        { source: '/m/blog/page/:page(\\d+)', destination: '/m/blog?page=:page' },
+        { source: '/static/images/:path*', destination: '/assets/images/:path*' },
+    ]; },
     transpilePackages: ['antd-mobile'],
     webpack: (config, { buildId, dev, isServer, defaultLoaders, webpack }) => {
         config.module.rules.push({

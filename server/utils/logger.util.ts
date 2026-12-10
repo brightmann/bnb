@@ -1,6 +1,6 @@
 import path from 'path';
 import log4js from 'log4js';
-import { isProdMode } from '../configs/index.config';
+import { isProdMode, isVercel } from '../configs/index.config';
 import { logPath } from './path.util';
 
 log4js.addLayout('json', (config) => {
@@ -9,7 +9,10 @@ log4js.addLayout('json', (config) => {
     };
 });
 
-log4js.configure({
+log4js.configure(isVercel ? {
+    appenders: { console: { type: 'console' } },
+    categories: { default: { appenders: ['console'], level: 'info' } },
+} : {
     appenders: {
         console: { type: 'console' },
         requestInfoFile: {
@@ -47,13 +50,13 @@ log4js.configure({
 
 const consoleLogger = log4js.getLogger();
 
-export const requestInfoLogger = isProdMode ? log4js.getLogger('requestInfo') : consoleLogger;
+export const requestInfoLogger = isProdMode && !isVercel ? log4js.getLogger('requestInfo') : consoleLogger;
 
-const infoLogger = isProdMode ? log4js.getLogger('info') : consoleLogger;
+const infoLogger = isProdMode && !isVercel ? log4js.getLogger('info') : consoleLogger;
 
-const errorLogger = isProdMode ? log4js.getLogger('error') : consoleLogger;
+const errorLogger = isProdMode && !isVercel ? log4js.getLogger('error') : consoleLogger;
 
-if (isProdMode) {
+if (isProdMode && !isVercel) {
     Object.assign(infoLogger, {
         error: (message: any, ...args: any[]): void => {
             errorLogger.error(message, args);

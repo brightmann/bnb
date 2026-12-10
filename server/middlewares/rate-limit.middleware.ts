@@ -9,10 +9,12 @@ const limitCommentPost = rateLimit({
 });
 
 const limitApiRequest = rateLimit({ windowMs: API_REQUEST_RATE_LIMIT.windowMs, max: API_REQUEST_RATE_LIMIT.max });
+const limitLogin = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
 
 @Injectable()
 export class RateLimitMiddleware implements NestMiddleware {
     use(req: Request, res: Response, next: NextFunction) {
+        if (req.path === '/api/user/auth/login' && req.method === 'POST') return limitLogin(req, res, next);
         if (req.originalUrl.includes('/api/comments') && req.method === 'POST') {
             return limitCommentPost(req, res, next);
         } else if (req.originalUrl.includes('/api')) {

@@ -53,8 +53,9 @@ export class ArticleController {
     }
 
     @Get('/articles/:id')
-    public async getArticle(@ZodParam(objectIdSchema) params: { id: string }): Promise<Article> {
-        return await this.articleService.getArticle(params.id);
+    @Roles('all')
+    public async getArticle(@Req() req: any, @ZodParam(objectIdSchema) params: { id: string }): Promise<Article> {
+        return await this.articleService.getArticle(params.id, req.user?.roles.includes('admin') === true);
     }
 
     @Delete('/articles/:id')

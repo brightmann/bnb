@@ -1,12 +1,12 @@
 import fs from 'fs-extra';
 import path from 'path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { DynamicConfig, IDynamicConfigModel } from '@blog/server/models/dynamic.config.model';
 import { isEmpty, isEqual } from 'lodash';
 import siteInfo from '@blog/server/configs/site.default.config';
 import logger from '@blog/server/utils/logger.util';
-import { isDevMode } from '@blog/server/configs/index.config';
+import { isDevMode, isVercel } from '@blog/server/configs/index.config';
 import { staticAssetsPath, publicPath } from '@blog/server/utils/path.util';
 import { ConfigDto } from './dynamic.config.zod.schema';
 
@@ -17,21 +17,24 @@ const config = {
 };
 
 @Injectable()
-export class DynamicConfigService {
+export class DynamicConfigService implements OnModuleInit {
     _config: DynamicConfig = new DynamicConfig();
     isHasfavicon = true;
-    constructor(@InjectModel(DynamicConfig.name) private readonly configModel: IDynamicConfigModel) {
-        configModel.findOne({ key: CONFIG_KEY }).then(async (res) => {
-            if (isEmpty(res)) {
-                const data = await configModel.create({
-                    key: CONFIG_KEY,
-                    ...config,
-                });
-                logger.info('初始化配置成功！');
-                return this.setConfig(data.toObject());
-            }
-            return this.setConfig(res.toObject());
-        });
+    constructor(@InjectModel(DynamicConfig.name) private readonly configModel: IDynamicConfigModel) {}
+
+    async onModuleInit() {
+        await this.configModel.init();
+        const data = await this.configModel.findOneAndUpdate({ key: CONFIG_KEY }, { $setOnInsert: {
+            ...config,
+            ...(isVercel ? {
+                siteTitle: 'bnb', siteMetaKeyWords: 'bnb', siteMetaDescription: 'bnb',
+                siteIcp: '', icpGovCn: '', github: 'https://github.com/brightmann',
+                projectGithub: 'https://github.com/brightmann/bnb',
+                siteDomain: process.env.VERCEL_PROJECT_PRODUCTION_URL || 'localhost:3000',
+                githubClientId: '', githubClientSecret: '', smtpAuthUser: '', smtpAuthpass: '',
+            } : {}),
+        } }, { upsert: true, new: true });
+        this.setConfig(data.toObject());
     }
 
     get config(): DynamicConfig {
@@ -48,7 +51,7 @@ export class DynamicConfigService {
     }
 
     async updateConfig(data: ConfigDto) {
-        if (!isEmpty(data.siteLogo)) {
+        if (!isVercel && !isEmpty(data.siteLogo)) {
             const siteLogo = await this.handleSiteLogoUrl({ siteLogo: data.siteLogo ?? '' });
             Object.assign(data, {
                 siteLogo,

@@ -1,11 +1,12 @@
 import { join } from 'path';
 import findRoot from 'find-root';
+import { isVercel } from '../configs/index.config';
 
 /**
  * 根目录路径，指向当前执行命令的目录
  */
 export const getRootPath = () => {
-    return findRoot(__dirname);
+    return isVercel ? process.cwd() : findRoot(__dirname);
 };
 
 export const rootPath = getRootPath();

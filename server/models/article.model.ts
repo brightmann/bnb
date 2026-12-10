@@ -19,7 +19,7 @@ class DayReadings {
     collection: Article.name.toLocaleLowerCase(),
 })
 export class Article {
-    _id!: string;
+    _id!: mongoose.Types.ObjectId;
 
     createdAt!: string | Date;
 
@@ -33,7 +33,7 @@ export class Article {
     screenshot!: string;
 
     @Prop({ type: mongoose.Schema.Types.ObjectId, ref: Category.name, required: true })
-    category!: Category;
+    category!: mongoose.Types.ObjectId;
 
     @Prop({ default: 0 })
     commentCount!: number;
@@ -42,7 +42,7 @@ export class Article {
     viewsCount!: number;
 
     @Prop({ type: [{ type: String, maxlength: 20, lowercase: true, trim: true }], index: true })
-    tags!: string;
+    tags!: string[];
 
     @Prop({ default: false, select: false })
     isDeleted!: boolean;

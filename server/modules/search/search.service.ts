@@ -13,7 +13,7 @@ export class SearchService {
                 key: (str: string) => ({ title: new RegExp(str) }),
             }).generateQuery();
             const res = await this.articleModel.paginate(
-                { ...q, isDeleted: false },
+                { ...q, isDeleted: false, isDraft: false },
                 {
                     page: 1,
                     limit: 20,

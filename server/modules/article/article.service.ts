@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { Model } from 'mongoose';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CategoryDocument, Category } from '../../models/category.model';
@@ -5,6 +6,18 @@ import { isEmpty, isEqual, omit } from 'lodash';
 import { IArticelModel, Article } from '@blog/server/models/article.model';
 import { InjectModel } from '@nestjs/mongoose';
 import sanitizeHtml from 'sanitize-html';
+
+const cleanContent = (content: string) => sanitizeHtml(content, {
+    allowedTags: [...sanitizeHtml.defaults.allowedTags, 'img', 'iframe', 'figure', 'figcaption'],
+    allowedAttributes: { ...sanitizeHtml.defaults.allowedAttributes,
+        iframe: ['src', 'title', 'width', 'height', 'allow', 'allowfullscreen', 'loading'],
+        img: ['src', 'alt', 'width', 'height', 'loading'], code: ['class'],
+    },
+    allowedSchemesByTag: { iframe: ['https'], img: ['https'] },
+    allowedIframeHostnames: ['www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com', 'videa.hu', 'www.videa.hu', 'player.youku.com'],
+    allowProtocolRelative: false,
+    transformTags: { iframe: sanitizeHtml.simpleTransform('iframe', { loading: 'lazy' }), img: sanitizeHtml.simpleTransform('img', { loading: 'lazy' }) },
+});
 import { CreateArticleDto, RequestArticlesDto, UpdateArticleDto } from './article.zod.schema';
 import { Draft, IDraftModel } from '@blog/server/models/draft.model';
 
@@ -38,16 +51,16 @@ export class ArticleService {
     ) {}
 
     async create(createArticleDto: CreateArticleDto) {
-        const article = await this.articleModel.create(createArticleDto);
-        await this.categoryModel.updateOne({ _id: article.category }, { $inc: { articleCount: 1 } });
+        const article = await this.articleModel.create({ ...createArticleDto, _id: createArticleDto._id ? new Types.ObjectId(createArticleDto._id) : undefined, category: new Types.ObjectId(createArticleDto.category), content: cleanContent(createArticleDto.content) });
+        await this.categoryModel.updateOne({ _id: article.category.toString() }, { $inc: { articleCount: 1 } });
         return article;
     }
 
     async update(_id: string, data: UpdateArticleDto) {
-        const article = await this.articleModel.findOneAndUpdate({ _id }, data, {
+        const article = await this.articleModel.findOneAndUpdate({ _id }, { ...data, content: cleanContent(data.content) }, {
             runValidators: true,
         });
-        if (isEmpty(article)) {
+        if (!article) {
             if (await this.draftModel.findById(_id)) {
                 return await this.create({ _id, ...data });
             }
@@ -55,7 +68,7 @@ export class ArticleService {
         }
         if (article.category && !isEqual(article.category.toString(), data.category)) {
             const reduceArticleCountForOldCateory = this.categoryModel.updateOne(
-                { _id: article.category },
+                { _id: article.category.toString() },
                 { $inc: { articleCount: -1 } }
             );
             const increaseArticleCountForNewCateory = this.categoryModel.updateOne(
@@ -68,7 +81,7 @@ export class ArticleService {
     }
 
     async getArticleList(options: RequestArticlesDto) {
-        const { page = 1, limit = 10 } = options;
+        const { page = 1, limit = 5 } = options;
         const query = {
             isDeleted: false,
             ...(options.title ? { title: new RegExp(options.title) } : {}),
@@ -98,14 +111,14 @@ export class ArticleService {
         };
     }
 
-    async getArticle(id: string) {
+    async getArticle(id: string, admin = false) {
         const article = await this.articleModel
-            .findByIdAndUpdate(id, {
+            .findOneAndUpdate({ _id: id, isDeleted: false, ...(admin ? {} : { isDraft: false }) }, {
                 $inc: { viewsCount: 1 },
             })
             .populate('category');
 
-        if (isEmpty(article)) {
+        if (!article) {
             throw new NotFoundException('没有该文章');
         }
 
@@ -124,13 +137,13 @@ export class ArticleService {
             }
             article.dayReadings.push({ timestamp, count: 1 });
         }
-        article.save();
+        await article.save();
 
         if (article) {
             const data: any = article.toObject();
             const [prev, next] = await Promise.all([
-                this.articleModel.find({ _id: { $gt: id }, isDraft: false }, 'title', { sort: { _id: 1 } }),
-                this.articleModel.find({ _id: { $lt: id }, isDraft: false }, 'title', { sort: { _id: -1 } }),
+                this.articleModel.find({ _id: { $gt: id }, isDraft: false, isDeleted: false }, 'title', { sort: { _id: 1 } }),
+                this.articleModel.find({ _id: { $lt: id }, isDraft: false, isDeleted: false }, 'title', { sort: { _id: -1 } }),
             ]);
             data.prev = prev.length > 0 ? prev[0] : null;
             data.next = next.length > 0 ? next[0] : null;
@@ -141,7 +154,7 @@ export class ArticleService {
     }
 
     async getRandomArticles(size = 3) {
-        return await this.articleModel.aggregate([{ $sample: { size } }]);
+        return await this.articleModel.aggregate([{ $match: { isDeleted: false, isDraft: false } }, { $sample: { size } }]);
     }
 
     async deleteArticle(id: string) {
@@ -150,7 +163,7 @@ export class ArticleService {
         if (!article) {
             throw new NotFoundException();
         }
-        await this.categoryModel.updateOne({ _id: article.category }, { $inc: { articleCount: -1 } });
+        await this.categoryModel.updateOne({ _id: article.category.toString() }, { $inc: { articleCount: -1 } });
         return null;
     }
 
@@ -161,7 +174,7 @@ export class ArticleService {
                 throw new NotFoundException('没有可删除的文章条目');
             }
             articles.map(async (article: Article) => {
-                return await this.categoryModel.updateOne({ _id: article.category }, { $inc: { articleCount: -1 } });
+                return await this.categoryModel.updateOne({ _id: article.category.toString() }, { $inc: { articleCount: -1 } });
             });
             return this.articleModel.deleteMany({ _id: { $in: articleIds } });
         });

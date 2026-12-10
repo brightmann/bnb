@@ -35,11 +35,10 @@
   ],
   "include": [
     "next-env.d.ts",
-    "server/**/*.ts",
     "client/**/*.ts",
     "client/**/*.tsx",
     "pages/**/*.tsx",
-    "test/**/*.ts"
+    "pages/api/**/*.ts"
   ],
   "exclude": [
     "node_modules"

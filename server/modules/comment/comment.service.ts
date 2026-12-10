@@ -1,3 +1,5 @@
+import { Types } from 'mongoose';
+import sanitizeHtml from 'sanitize-html';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Comment, ICommentModel } from '../../models/comment.model';
 import { Article, IArticelModel } from '../../models/article.model';
@@ -21,7 +23,7 @@ export class CommentService {
         if (isEmpty(article)) {
             throw new BadRequestException('[article]文章id为错误数据');
         }
-        const comment = await this.commentModel.create(newComment);
+        const comment = await this.commentModel.create({ ...newComment, user: new Types.ObjectId(newComment.user), content: sanitizeHtml(newComment.content) });
         await this.articleModel.updateOne({ _id: article._id }, { $inc: { commentCount: 1 } });
         return comment;
     }
@@ -89,7 +91,7 @@ export class CommentService {
                 const { sort = { createdAt: 1 }, field = '' } = options;
                 const comments = await this.commentModel.find(
                     {
-                        parentId: item._id,
+                        parentId: item._id.toString(),
                         article: articleId,
                     },
                     field,
@@ -103,11 +105,11 @@ export class CommentService {
                 );
                 return {
                     ...item.toJSON(),
-                    isCanDeleted: item.user?._id?.toString() === options.userId,
+                    isCanDeleted: (item.user as unknown as User)?._id?.toString() === options.userId,
                     comments: comments.map((com) => {
                         return {
                             ...com.toJSON(),
-                            isCanDeleted: com.user._id.toString() === options.userId,
+                            isCanDeleted: (com.user as unknown as User)?._id?.toString() === options.userId,
                         };
                     }),
                 };
@@ -141,7 +143,7 @@ export class CommentService {
         }
         const comment = await this.commentModel.findOne({
             _id: id,
-            user: userId,
+            user: new Types.ObjectId(userId),
         });
         if (comment) {
             await this.commentModel.deleteOne({ _id: id });

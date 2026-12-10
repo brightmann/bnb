@@ -1,4 +1,4 @@
-import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoginLogModule } from './modules/loginlog/loginlog.module';
 import { ArticleModule } from './modules/article/article.module';
@@ -8,18 +8,16 @@ import { FileModule } from './modules/file/file.module';
 import { RssModule } from './modules/rss/rss.module';
 import { SearchModule } from './modules/search/search.module';
 import { UserModule } from './modules/user/user.module';
-import { RateLimitMiddleware } from './middlewares/rate-limit.middleware';
-import { isProdMode, MONGODB } from './configs/index.config';
+import { isProdMode, isVercel, MONGODB } from './configs/index.config';
 import { TasksModule } from './modules/tasks/tasks.module';
 
-import { SSRModule } from '@blog/client/server';
 import { MongooseModule } from '@nestjs/mongoose';
 import { DynamicConfigModule } from './modules/dynamic-config/dynamic.config.module';
 import { DraftModule } from './modules/draft/draft.module';
 
 @Module({
     imports: [
-        MongooseModule.forRoot(MONGODB.uri),
+        MongooseModule.forRoot(MONGODB.uri, isVercel ? { maxPoolSize: 5, serverSelectionTimeoutMS: 5000, retryAttempts: 1 } : {}),
         DynamicConfigModule,
         LoginLogModule,
         ArticleModule,
@@ -30,12 +28,7 @@ import { DraftModule } from './modules/draft/draft.module';
         SearchModule,
         UserModule,
         DraftModule,
-        ...(isProdMode ? [ScheduleModule.forRoot(), TasksModule] : []),
-        ...(isProdMode ? [SSRModule.forRoot()] : []),
+        ...(isProdMode && !isVercel ? [ScheduleModule.forRoot(), TasksModule] : []),
     ],
 })
-export class AppModule implements NestModule {
-    configure(consumer: MiddlewareConsumer) {
-        consumer.apply(RateLimitMiddleware).forRoutes('api');
-    }
-}
+export class AppModule {}

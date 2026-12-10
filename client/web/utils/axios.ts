@@ -5,7 +5,8 @@ let baseUrl = '';
 if (typeof window !== 'undefined') {
     baseUrl = '';
 } else {
-    baseUrl = 'http://127.0.0.1:8080';
+    const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    baseUrl = host ? `https://${host}` : 'http://127.0.0.1:8080';
 }
 
 const instance = axios.create({

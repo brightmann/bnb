@@ -45,8 +45,8 @@ const Page = (props: any) => {
                                 return (
                                     <Link
                                         href={{
-                                            pathname: '/blog/articles',
-                                            query: { ...router.query, page },
+                                            pathname: page === 1 ? '/blog' : `/blog/page/${page}`,
+                                            query: { ...(cid ? { cid } : {}), ...(tag ? { tag } : {}) },
                                         }}
                                         passHref={true}
                                     >
@@ -57,7 +57,7 @@ const Page = (props: any) => {
                             return originalElement;
                         }}
                         defaultCurrent={page}
-                        pageSize={10}
+                        pageSize={5}
                         total={data.totalCount}
                     />
                 </div>

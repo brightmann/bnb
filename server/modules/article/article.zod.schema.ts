@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const createArticleZodSchema = z
     .object({
         _id: z.string(),
+        isDraft: z.boolean(),
         title: z.string().trim().min(1).max(80),
         content: z.string().trim().min(1).max(15000),
         screenshot: z.string().trim().max(100),
@@ -12,6 +13,8 @@ export const createArticleZodSchema = z
     })
     .partial({
         _id: true,
+        isDraft: true,
+        screenshot: true,
         tags: true,
     });
 
@@ -28,6 +31,7 @@ export const updateArticleZodSchema = z
     })
     .partial({
         tags: true,
+        screenshot: true,
         isDraft: true,
     });
 
@@ -40,7 +44,7 @@ export const requestArticlesZodSchema = z
         cid: z.string().refine(mongoose.Types.ObjectId.isValid),
         isDraft: z.boolean(),
         page: z.number({ coerce: true }).min(1).max(100).default(1),
-        limit: z.number({ coerce: true }).min(10).max(1000).default(10),
+        limit: z.number({ coerce: true }).min(1).max(100).default(5),
     })
     .partial();
 

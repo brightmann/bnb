@@ -7,7 +7,6 @@ import isLength from 'validator/lib/isLength';
 import style from './style.module.scss';
 import dynamic from 'next/dynamic';
 import { wrapper } from '@blog/client/redux/store';
-import UploadImageButton from '@blog/client/admin/components/UploadImageButton';
 import { useFetchCategoriesMutation } from '../Categories/service';
 import { useCreateArticleMutation, useFetchArticleMutation, useUpdateArticleMutation } from '../Articles/service';
 import {
@@ -91,10 +90,10 @@ export default function Index(props: any) {
             return message.error('文章详情不能为空，且最多15000个字符!');
         }
         const p = id ? updateArticle({ id, data: omit(data, 'id') } as any) : createArticle(data);
-        p.then(() => {
+        p.unwrap().then(() => {
             message.success('提交成功 ！');
             Router.push('/admin/content/articles');
-        });
+        }).catch(() => message.error('保存失败'));
     };
 
     const categoryOptions =
@@ -206,7 +205,7 @@ export default function Index(props: any) {
                     <Form
                         form={form}
                         layout="vertical"
-                        initialValues={{ content: '', isDraft: false }}
+                        initialValues={{ content: '', isDraft: true }}
                         onValuesChange={onValuesChange}
                         onFinish={(vals) => {
                             form.validateFields().then(() => {
@@ -227,13 +226,12 @@ export default function Index(props: any) {
                             </Form.Item>
                             <div className={style.lay}>
                                 <Form.Item
-                                    required={true}
-                                    label="封面图片"
+                                    label="封面图片（可选）"
                                     name="screenshot"
-                                    rules={[{ required: true, message: '封面图片不能为空!' }]}
-                                    extra="图片上传格式支持 JPEG、JPG、PNG"
+                                    rules={[{ type: 'url', message: '请输入 HTTPS 图片网址' }, { pattern: /^https:\/\//, message: '请输入 HTTPS 图片网址' }]}
+                                    extra="请使用 HTTPS 图片链接"
                                 >
-                                    <UploadImageButton></UploadImageButton>
+                                    <Input type="url" placeholder="https://…" />
                                 </Form.Item>
                                 <div>
                                     <Form.Item name="isDraft" label="状态">

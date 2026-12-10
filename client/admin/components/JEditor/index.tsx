@@ -1,34 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Button, Input } from 'antd';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import ClassicEditor from '@ckeditor/ckeditor5-build-classic';
 import style from './style.module.scss';
-import axios from '@blog/client/admin/axios';
 import '@ckeditor/ckeditor5-build-classic/build/translations/zh-cn';
 
 type EditorDemoProps = {
     value?: string;
     onChange?: (val: string) => void;
 };
-
-class MyUploadAdapter {
-    loader: { file: any };
-    constructor(loader: any) {
-        this.loader = loader;
-    }
-    async upload() {
-        const data = new FormData();
-        data.append('file', await this.loader.file);
-        const res = await axios({
-            url: '/files/upload',
-            method: 'POST',
-            data,
-            withCredentials: true, // true 为不允许带 token, false 为允许
-        });
-        return {
-            default: res.data.url,
-        };
-    }
-}
 
 const editorConfiguration = {
     toolbar: [
@@ -44,7 +24,6 @@ const editorConfiguration = {
         'indent',
         '|',
         'codeblock',
-        'imageUpload',
         'blockQuote',
         'insertTable',
         'undo',
@@ -55,9 +34,11 @@ const editorConfiguration = {
 };
 
 export default function EditorDemo(props: EditorDemoProps): JSX.Element {
+    const [html, setHtml] = useState(false);
     return (
         <div className={style.wrap + ' rich-text-editor'}>
-            <CKEditor
+            <Button onClick={() => setHtml(!html)}>{html ? '可视化编辑' : 'HTML 源码'}</Button>
+            {html ? <Input.TextArea aria-label="HTML 源码" rows={12} value={props.value} onChange={(event) => props.onChange?.(event.target.value)} /> : <CKEditor
                 editor={ClassicEditor as any}
                 config={editorConfiguration as any}
                 data={props.value}
@@ -65,13 +46,7 @@ export default function EditorDemo(props: EditorDemoProps): JSX.Element {
                 onChange={(event, editor) => {
                     props.onChange?.(editor.getData());
                 }}
-                onReady={(editor) => {
-                    const rep = editor.plugins.get('FileRepository') as any;
-                    rep.createUploadAdapter = (loader: any) => {
-                        return new MyUploadAdapter(loader);
-                    };
-                }}
-            />
+            />}
         </div>
     );
 }

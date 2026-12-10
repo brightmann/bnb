@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { Injectable } from '@nestjs/common';
 import { LoginLog, ILoginLogModel } from '../../models/loginlog.model';
 import { InjectModel } from '@nestjs/mongoose';
@@ -27,8 +28,8 @@ export class LoginLogService {
         };
     }
 
-    async create(loginLog: LoginLog): Promise<LoginLog> {
-        return await this.loginLogModel.create(loginLog);
+    async create(loginLog: Omit<LoginLog, 'user'> & { user: string }): Promise<LoginLog> {
+        return await this.loginLogModel.create({ ...loginLog, user: new Types.ObjectId(loginLog.user) });
     }
 
     async getRecentAdminLogs() {

@@ -23,7 +23,8 @@ const Page = (props: any) => {
 
 export const getServerSideProps = wrapper.getServerSideProps((store) => async (context) => {
     const { id } = context.query;
-    await store.dispatch(fetchArticle.initiate(id as string));
+    const result = await store.dispatch(fetchArticle.initiate(id as string));
+    if ((result.error as { status?: number } | undefined)?.status === 404) return { notFound: true };
     return {
         props: {},
     };

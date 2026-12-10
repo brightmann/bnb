@@ -27,7 +27,7 @@ export class Comment {
     pass!: boolean;
 
     @Prop({ type: mongoose.Schema.Types.ObjectId, ref: User.name, required: true })
-    user!: User;
+    user!: mongoose.Types.ObjectId;
 
     @Prop({ trim: true })
     browser!: string;

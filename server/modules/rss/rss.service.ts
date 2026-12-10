@@ -27,7 +27,7 @@ export class RssService {
             description: this.configService.config.siteMetaDescription,
             link: this.configService.config.siteDomain,
         };
-        const articles = await this.articleModel.find({}, '', {
+        const articles = await this.articleModel.find({ isDeleted: false, isDraft: false }, '', {
             skip: 0,
             limit: 50,
             sort: { createdAt: -1 },
@@ -35,8 +35,8 @@ export class RssService {
         root.rss.channel.item = articles.map((article: Article) => {
             return {
                 title: article.title,
-                link: 'https://' + this.configService.config.siteDomain + '/articles/' + article._id,
-                guid: 'https://' + this.configService.config.siteDomain + '/articles/' + article._id,
+                link: 'https://' + this.configService.config.siteDomain + '/blog/articles/' + article._id,
+                guid: 'https://' + this.configService.config.siteDomain + '/blog/articles/' + article._id,
                 description: article.content,
                 author: this.configService.config.email,
                 pubDate: new Date(article.createdAt).toUTCString(),

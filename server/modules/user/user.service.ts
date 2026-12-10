@@ -1,9 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { IUserModel, User } from '../../models/user.model';
 import { InjectModel } from '@nestjs/mongoose';
 import { decrypt, getDerivedKey } from '@blog/server/utils/crypto.util';
 import infoLogger from '@blog/server/utils/logger.util';
-import { JWT_TOKEN_SECRET_KEY } from '@blog/server/configs/index.config';
+import { JWT_TOKEN_SECRET_KEY, isVercel } from '@blog/server/configs/index.config';
 import jwt from 'jsonwebtoken';
 import { DynamicConfigService } from '../dynamic-config/dynamic.config.service';
 import {
@@ -30,14 +30,14 @@ function generateRandomCode(length) {
 }
 
 @Injectable()
-export class UserService {
+export class UserService implements OnModuleInit {
     constructor(
         @InjectModel(User.name) private readonly userModel: IUserModel,
         private readonly configService: DynamicConfigService,
         private readonly emailService: EmailService
-    ) {
-        this.initAadminAccount();
-    }
+    ) {}
+
+    async onModuleInit() { await this.initAadminAccount(); }
 
     async generateGithubAndStateAndUrl() {
         const { GitHub, generateState } = await importDynamic('arctic');
@@ -57,6 +57,16 @@ export class UserService {
     }
 
     async initAadminAccount() {
+        if (isVercel) {
+            const account = 'brightmann';
+            const password = process.env.BNB_ADMIN_PASSWORD;
+            if (!password || password.length < 20) throw new Error('Missing bnb admin initialization password');
+            await this.userModel.init();
+            await this.userModel.updateOne({ account }, { $setOnInsert: {
+                username: account, password: getDerivedKey(password), type: 'admin',
+            } }, { upsert: true, runValidators: true });
+            return true;
+        }
         const count = await this.userModel.countDocuments({ account: 'admin' });
         if (count <= 0) {
             await this.userModel.create({

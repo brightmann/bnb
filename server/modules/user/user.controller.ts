@@ -43,7 +43,7 @@ import { User } from '@blog/server/models/user.model';
 import { EmailService } from '../dynamic-config/email.service';
 import cache from '@blog/server/utils/cache.util';
 import dayjs from 'dayjs';
-import { message } from 'antd';
+import { isVercel } from '@blog/server/configs/index.config';
 
 @Controller('/api/user/')
 @UseGuards(RolesGuard)
@@ -56,6 +56,7 @@ export class UserController {
 
     @Get('authorize/github')
     async github(@Session() session: Record<string, any>, @Query() query: { href: string }, @Res() res: Response) {
+        if (isVercel) throw new ForbiddenException('GitHub login is disabled');
         const { state, url } = await this.userService.generateGithubAndStateAndUrl();
         res.cookie('state', state, {
             secure: true,
@@ -74,6 +75,7 @@ export class UserController {
         @Query() query: { code: string },
         @Res() res: Response
     ) {
+        if (isVercel) throw new ForbiddenException('GitHub login is disabled');
         const { github } = await this.userService.generateGithubAndStateAndUrl();
         const tokens: GitHubTokens = await github.validateAuthorizationCode(query.code);
         try {
@@ -90,8 +92,8 @@ export class UserController {
                 username: result.login,
                 accessToken: tokens.accessToken,
             });
-            res.cookie('mstoken', data.token);
-            res.cookie('user', JSON.stringify(data.user));
+            res.cookie('mstoken', data.token, { secure: isVercel && process.env.BNB_VERCEL !== '1', sameSite: 'lax' });
+            res.cookie('user', JSON.stringify(data.user), { secure: isVercel && process.env.BNB_VERCEL !== '1', sameSite: 'lax' });
             const ua = req.useragent;
             this.loginLogService.create({
                 ip: req.ip,
@@ -113,18 +115,19 @@ export class UserController {
         @ZodBody(userLoginZodSchema) body: UserLoginDto,
         @Res() res: Response
     ) {
-        if (session.captcha !== body.captcha) {
+        if (!session.captcha || session.captcha !== body.captcha) {
             throw new BadRequestException('验证码输入有误，请重新检查后再登陆');
         }
+        delete session.captcha;
         const data = await this.userService.authLogin(body);
         if (data.user.disabled) {
             throw new UnauthorizedException('该账号已被管理员禁用！');
         }
-        if (body.isAdmin && data.user.type !== 'admin') {
+        if ((isVercel || body.isAdmin) && data.user.type !== 'admin') {
             throw new UnauthorizedException('该账号未被授权登录管理系统！');
         }
-        res.cookie('mstoken', data.token);
-        res.cookie('user', JSON.stringify(data.user));
+        res.cookie('mstoken', data.token, { secure: isVercel && process.env.BNB_VERCEL !== '1', sameSite: 'lax' });
+        res.cookie('user', JSON.stringify(data.user), { secure: isVercel && process.env.BNB_VERCEL !== '1', sameSite: 'lax' });
         const ua = req.useragent;
         this.loginLogService.create({
             ip: getClientIp(req),
@@ -142,6 +145,7 @@ export class UserController {
         @Session() session: any,
         @ZodBody(userEmailCheckZodSchema) body: UserEmailCheckDto
     ) {
+        if (isVercel) throw new ForbiddenException('Signup is disabled');
         const key = this.emailService.getEmailCodeCacheKey(req);
         const NO_REPEAT_CODE_TIME = 60 * 1000; // 60秒
         const startTime: number = cache.get(key) as number;
@@ -163,6 +167,7 @@ export class UserController {
 
     @Post('auth/signup')
     async authRegister(@Session() session: any, @ZodBody(userRegisterZodSchema) body: UserRegisterDto) {
+        if (isVercel) throw new ForbiddenException('Signup is disabled');
         if (!body.emailCode || session.emailCode !== body.emailCode) {
             throw new BadRequestException('邮箱验证码输入有误');
         }

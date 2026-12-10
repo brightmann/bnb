@@ -4,7 +4,7 @@ import { RolesGuard } from '@blog/server/guards/roles.guard';
 import { ZodBody } from '@blog/server/decorators/zod.decorator';
 import { Roles } from '@blog/server/decorators/roles.decorator';
 import { DynamicConfigService } from './dynamic.config.service';
-import { omit } from 'lodash';
+import { pick } from 'lodash';
 import { ConfigDto, configZodSchema } from './dynamic.config.zod.schema';
 import { EmailService } from './email.service';
 
@@ -34,7 +34,7 @@ export class DynamicConfigController {
     @Get('/configs')
     async getConfig() {
         const config = await this.configService.config;
-        return omit(config, 'isEnableSmtp', 'smtpHost', 'smtpSecure', 'smtpPort', 'smtpAuthUser', 'smtpAuthpass');
+        return pick(config, 'siteTitle', 'siteLogo', 'siteMetaKeyWords', 'siteMetaDescription', 'siteIcp', 'siteDomain', 'icpGovCn', 'github', 'projectGithub');
     }
 
     @Post('/email/test')

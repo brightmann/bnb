@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Delete, UseGuards, UploadedFile, UseInterceptors, Res, Session } from '@nestjs/common';
+import { Controller, Get, Post, Delete, ForbiddenException, UseGuards, UploadedFile, UseInterceptors, Res, Session } from '@nestjs/common';
+import { isVercel } from '@blog/server/configs/index.config';
 import { FileService } from './file.service';
 import { Roles } from '../../decorators/roles.decorator';
 import { RolesGuard } from '../../guards/roles.guard';
@@ -64,6 +65,7 @@ export class FileController {
             ctx.lineTo(x + 1, y + 1);
             ctx.stroke();
         }
+        res.set('Cache-Control', 'no-store');
         res.type('jpeg');
         return res.send(await canvas.encode('jpeg'));
     }
@@ -72,6 +74,7 @@ export class FileController {
     @Roles('admin')
     @UseInterceptors(FileInterceptor('file'))
     async upload(@UploadedFile(FileEncodePipe) file: any) {
+        if (isVercel) throw new ForbiddenException('Local file uploads are disabled on Vercel');
         return await this.fileService.uploadFile(file);
     }
 

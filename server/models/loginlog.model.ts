@@ -22,7 +22,7 @@ export class LoginLog {
     ip!: string;
 
     @Prop({ type: mongoose.Schema.Types.ObjectId, ref: User.name, required: true })
-    user!: User;
+    user!: mongoose.Types.ObjectId;
 }
 
 export type LoginLogDocument = HydratedDocument<LoginLog>;

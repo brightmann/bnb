@@ -120,3 +120,11 @@ If you think these contents are useful to you, please add a "Star" at the top ri
 
 # License
 MIT
+
+## Vercel (MongoDB)
+
+The `vercel` branch runs this original NestJS and Mongoose implementation behind a Next.js Node API route. It does not use PostgreSQL. The `master` and `cloudflare` branches are separate. Set the Vercel project's Production branch to `vercel`, use Node 22, and build with `npm run build`.
+
+Set `MONGODB_HOST` (the Atlas hostname only), `MONGODB_USER`, and the sensitive `MONGODB_DB_PASSWORD` for a MongoDB user with `readWrite` on the `bnb` database. Set independent sensitive values of at least 32 characters for `JWT_TOKEN_SECRET_KEY` and `SESSION_SECRET_KEY`. Set `BNB_ADMIN_PASSWORD` (at least 20 characters) for first-time initialization of the `brightmann` admin. Changing that environment variable later does not reset an existing admin password. Do not paste these values into source or logs.
+
+Vercel does not persist local uploads. Use HTTPS image links for optional covers and HTML source mode for video embeds. GitHub sign-in and email signup are disabled on this independent deployment. Public feeds, search and article routes show published posts only.
