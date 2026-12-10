@@ -36,10 +36,15 @@ class HttpError extends Error {
 const bad = (m: string) => new HttpError(400, m);
 const notFound = (m = 'Not Found') => new HttpError(404, m);
 
-const secret = () => new TextEncoder().encode(process.env.JWT_TOKEN_SECRET_KEY || 'dev-only-secret');
+const secret = () => {
+    if (!process.env.JWT_TOKEN_SECRET_KEY) throw new Error('JWT_TOKEN_SECRET_KEY is not set');
+    return new TextEncoder().encode(process.env.JWT_TOKEN_SECRET_KEY);
+};
 
 export const newId = () => {
-    const t = Math.floor(Date.now() / 1000).toString(16).padStart(8, '0');
+    const t = Math.floor(Date.now() / 1000)
+        .toString(16)
+        .padStart(8, '0');
     return t + randomBytes(8).toString('hex');
 };
 
@@ -170,6 +175,45 @@ async function adjustCategoryCount(db: Db, id: string, delta: number) {
 // ---- articles ----------------------------------------------------------------
 const MAX_CONTENT = 2_000_000;
 
+const cleanArticleHtml = (html: string) =>
+    sanitizeHtml(html, {
+        allowedTags: [...sanitizeHtml.defaults.allowedTags, 'img', 'iframe', 'figure', 'figcaption', 'video', 'source'],
+        allowedAttributes: {
+            ...sanitizeHtml.defaults.allowedAttributes,
+            '*': ['class'],
+            img: ['src', 'alt', 'width', 'height', 'loading'],
+            iframe: ['src', 'title', 'width', 'height', 'allow', 'allowfullscreen', 'loading', 'referrerpolicy'],
+            video: ['src', 'controls', 'poster', 'width', 'height', 'preload'],
+            source: ['src', 'type'],
+            td: ['colspan', 'rowspan'],
+            th: ['colspan', 'rowspan', 'scope'],
+        },
+        allowedSchemes: ['https', 'mailto'],
+        allowedSchemesByTag: { iframe: ['https'] },
+        allowedIframeHostnames: [
+            'www.youtube.com',
+            'youtube.com',
+            'www.youtube-nocookie.com',
+            'youtube-nocookie.com',
+            'player.youku.com',
+            'videa.hu',
+            'www.videa.hu',
+        ],
+        allowIframeRelativeUrls: false,
+        allowProtocolRelative: false,
+        transformTags: {
+            iframe: (tagName, attribs) => ({
+                tagName,
+                attribs: {
+                    ...attribs,
+                    src: attribs.src?.startsWith('//') ? `https:${attribs.src}` : attribs.src || '',
+                    loading: 'lazy',
+                    referrerpolicy: 'strict-origin-when-cross-origin',
+                },
+            }),
+        },
+    });
+
 function articleInput(body: any, partial = false) {
     const out: Row = {};
     if (body.title !== undefined || !partial) {
@@ -183,7 +227,12 @@ function articleInput(body: any, partial = false) {
         if (c.length > MAX_CONTENT) throw bad('内容过长');
         out.content = c;
     }
-    if (body.screenshot !== undefined) out.screenshot = String(body.screenshot).trim().slice(0, 500);
+    if (body.screenshot !== undefined) {
+        const url = String(body.screenshot).trim();
+        if (url && (url.length > 500 || !URL.canParse(url) || new URL(url).protocol !== 'https:'))
+            throw bad('封面图片链接必须使用 HTTPS');
+        out.screenshot = url;
+    }
     if (body.category !== undefined || !partial) {
         if (!body.category) throw bad('请选择分类');
         out.category = String(body.category);
@@ -204,7 +253,15 @@ async function createArticle(db: Db, body: any) {
     const rows = await db.q(
         `INSERT INTO bnb_article("_id",title,content,screenshot,category,tags,"isDraft")
          VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-        [id, data.title, data.content, data.screenshot ?? '', data.category, JSON.stringify(data.tags ?? []), !!data.isDraft]
+        [
+            id,
+            data.title,
+            data.content,
+            data.screenshot ?? '',
+            data.category,
+            JSON.stringify(data.tags ?? []),
+            !!data.isDraft,
+        ]
     );
     await adjustCategoryCount(db, data.category, 1);
     return clean(rows[0]);
@@ -234,6 +291,7 @@ route('PUT', '/articles/:id', ['admin'], async (c) => {
         vals.push(k === 'tags' ? JSON.stringify(v) : v);
         sets.push(`"${k}"=$${vals.length}`);
     }
+    if (old.isDraft && data.isDraft === false) sets.push(`"createdAt"=now()`);
     sets.push(`"updatedAt"=now()`);
     const rows = await db.q(`UPDATE bnb_article SET ${sets.join(',')} WHERE "_id"=$1 RETURNING *`, vals);
     if (data.category && data.category !== old.category) {
@@ -280,8 +338,10 @@ route('GET', '/articles', ['all'], async (c) => {
 });
 
 route('GET', '/recentArticles', null, async ({ db }) => {
-    const rows = await db.q(`SELECT * FROM bnb_article WHERE "isDraft"=false AND "isDeleted"=false ORDER BY random() LIMIT 3`);
-    return rows.map((r) => clean(r));
+    const rows = await db.q(
+        `SELECT * FROM bnb_article WHERE "isDraft"=false AND "isDeleted"=false ORDER BY random() LIMIT 3`
+    );
+    return rows.map((r) => clean({ ...r, content: cleanArticleHtml(r.content) }));
 });
 
 route('GET', '/articles/:id', ['all'], async (c) => {
@@ -318,7 +378,15 @@ route('GET', '/articles/:id', ['all'], async (c) => {
         )
     )[0];
     return {
-        ...articleOut({ ...row, viewsCount: row.viewsCount + 1, dayReadings: days }, cats),
+        ...articleOut(
+            {
+                ...row,
+                content: isAdmin(c) ? row.content : cleanArticleHtml(row.content),
+                viewsCount: row.viewsCount + 1,
+                dayReadings: days,
+            },
+            cats
+        ),
         prev: newer ?? null,
         next: older ?? null,
     };
@@ -347,19 +415,31 @@ route('POST', '/categories', ['admin'], async ({ db, req }) => {
     const name = String(req.body?.name ?? '').trim();
     if (!name || name.length > 80) throw bad('分类名称有误');
     const max = (await db.q(`SELECT COALESCE(MAX("order"),0)::int AS m FROM bnb_category`))[0].m;
-    return clean((await db.q(`INSERT INTO bnb_category("_id",name,"order") VALUES($1,$2,$3) RETURNING *`, [newId(), name, max + 1]))[0]);
+    return clean(
+        (
+            await db.q(`INSERT INTO bnb_category("_id",name,"order") VALUES($1,$2,$3) RETURNING *`, [
+                newId(),
+                name,
+                max + 1,
+            ])
+        )[0]
+    );
 });
 route('PUT', '/categories/:id', ['admin'], async ({ db, req, params }) => {
     const name = String(req.body?.name ?? '').trim();
     if (!name || name.length > 80) throw bad('分类名称有误');
-    const row = (await db.q(`UPDATE bnb_category SET name=$2,"updatedAt"=now() WHERE "_id"=$1 RETURNING *`, [params[0], name]))[0];
+    const row = (
+        await db.q(`UPDATE bnb_category SET name=$2,"updatedAt"=now() WHERE "_id"=$1 RETURNING *`, [params[0], name])
+    )[0];
     if (!row) throw notFound();
     return clean(row);
 });
 route('GET', '/categories', null, async ({ db, req }) => {
     const page = toInt(req.query.page, 1, 1, 10000);
     const limit = toInt(req.query.limit, 100, 1, 1000);
-    const rows = await db.q(`SELECT * FROM bnb_category ORDER BY "order" ASC, "createdAt" ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`);
+    const rows = await db.q(
+        `SELECT * FROM bnb_category ORDER BY "order" ASC, "createdAt" ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`
+    );
     return rows.map(clean);
 });
 route('GET', '/categories/:id', null, async ({ db, params }) => {
@@ -384,7 +464,14 @@ route('DELETE', '/categories', ['admin'], async ({ db, req }) => {
 // ---- drafts ---------------------------------------------------------------------
 route('POST', '/drafts', ['admin'], async ({ db, req }) => {
     const id = req.body?._id && /^[0-9a-f]{24}$/.test(req.body._id) ? req.body._id : newId();
-    return clean((await db.q(`INSERT INTO bnb_draft("_id",data) VALUES($1,$2) RETURNING *`, [id, JSON.stringify(req.body?.data ?? {})]))[0]);
+    return clean(
+        (
+            await db.q(`INSERT INTO bnb_draft("_id",data) VALUES($1,$2) RETURNING *`, [
+                id,
+                JSON.stringify(req.body?.data ?? {}),
+            ])
+        )[0]
+    );
 });
 route('PUT', '/drafts/:id', ['admin'], async ({ db, req, params }) => {
     const rows = await db.q(
@@ -399,7 +486,10 @@ route('GET', '/drafts', ['admin'], async ({ db, req }) => {
     const limit = toInt(req.query.limit, 10, 1, 1000);
     const type = req.query.type || 'article';
     const total = (await db.q(`SELECT count(*)::int n FROM bnb_draft WHERE type=$1`, [type]))[0].n;
-    const rows = await db.q(`SELECT * FROM bnb_draft WHERE type=$1 ORDER BY "createdAt" DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`, [type]);
+    const rows = await db.q(
+        `SELECT * FROM bnb_draft WHERE type=$1 ORDER BY "createdAt" DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+        [type]
+    );
     return { items: rows.map(clean), totalCount: total };
 });
 route('GET', '/drafts/:id', ['admin'], async ({ db, params }) => {
@@ -419,7 +509,10 @@ route('PUT', '/configs', ['admin'], async ({ db, req }) => {
     const allowed = Object.keys(DEFAULT_CONFIG);
     const next: Row = { ...cur };
     for (const k of allowed) if (req.body && req.body[k] !== undefined) next[k] = String(req.body[k]);
-    await db.q(`INSERT INTO bnb_config(key,data) VALUES('app-config',$1) ON CONFLICT (key) DO UPDATE SET data=EXCLUDED.data`, [next]);
+    await db.q(
+        `INSERT INTO bnb_config(key,data) VALUES('app-config',$1) ON CONFLICT (key) DO UPDATE SET data=EXCLUDED.data`,
+        [next]
+    );
     return next;
 });
 route('POST', '/email/test', ['admin'], async () => {
@@ -436,7 +529,9 @@ route('GET', '/search', null, async ({ db, req }) => {
         );
         return { items: rows, totalCount: rows.length };
     }
-    const rows = await db.q(`SELECT "_id",title FROM bnb_article WHERE "isDraft"=false AND "isDeleted"=false ORDER BY random() LIMIT 4`);
+    const rows = await db.q(
+        `SELECT "_id",title FROM bnb_article WHERE "isDraft"=false AND "isDeleted"=false ORDER BY random() LIMIT 4`
+    );
     return { items: rows, totalCount: rows.length };
 });
 
@@ -473,14 +568,21 @@ route('GET', '/comments', ['all'], async (c) => {
     const where = articleId ? `article=$1 AND "parentId" IS NULL AND reply IS NULL` : `true`;
     const vals = articleId ? [articleId] : [];
     const total = (await db.q(`SELECT count(*)::int n FROM bnb_comment WHERE ${where}`, vals))[0].n;
-    const top = await db.q(`SELECT * FROM bnb_comment WHERE ${where} ORDER BY "createdAt" DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`, vals);
+    const top = await db.q(
+        `SELECT * FROM bnb_comment WHERE ${where} ORDER BY "createdAt" DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+        vals
+    );
     const kids = top.length
-        ? await db.q(`SELECT * FROM bnb_comment WHERE "parentId"=ANY($1) ORDER BY "createdAt" ASC`, [top.map((t) => t._id)])
+        ? await db.q(`SELECT * FROM bnb_comment WHERE "parentId"=ANY($1) ORDER BY "createdAt" ASC`, [
+              top.map((t) => t._id),
+          ])
         : [];
     const all = [...top, ...kids];
     const users = await userBrief(db, [...new Set(all.map((x) => x.user))]);
     const byId = new Map(all.map((x) => [x._id, x]));
-    const arts = await db.q(`SELECT "_id",title FROM bnb_article WHERE "_id"=ANY($1)`, [[...new Set(all.map((x) => x.article))]]);
+    const arts = await db.q(`SELECT "_id",title FROM bnb_article WHERE "_id"=ANY($1)`, [
+        [...new Set(all.map((x) => x.article))],
+    ]);
     const artMap = new Map(arts.map((a) => [a._id, a]));
     const shape = (x: Row): Row => {
         const rep = x.reply ? byId.get(x.reply) : null;
@@ -511,7 +613,9 @@ route('DELETE', '/comments/:id', ['user', 'admin'], async (c) => {
 });
 route('GET', '/recent-comments', ['admin'], async ({ db }) => {
     const rows = await db.q(`SELECT * FROM bnb_comment ORDER BY "createdAt" DESC LIMIT 10`);
-    const arts = await db.q(`SELECT "_id",title FROM bnb_article WHERE "_id"=ANY($1)`, [[...new Set(rows.map((x) => x.article))]]);
+    const arts = await db.q(`SELECT "_id",title FROM bnb_article WHERE "_id"=ANY($1)`, [
+        [...new Set(rows.map((x) => x.article))],
+    ]);
     const m = new Map(arts.map((a) => [a._id, a]));
     return rows.map((r) => ({ ...clean(r), article: m.get(r.article) ?? r.article }));
 });
@@ -520,7 +624,8 @@ route('DELETE', '/comments', ['admin'], async ({ db, req }) => {
     if (!ids.length) throw bad('ids required');
     const rows = await db.q(`DELETE FROM bnb_comment WHERE "_id"=ANY($1) RETURNING article`, [ids]);
     if (!rows.length) throw notFound('没有可删除的评论');
-    for (const r of rows) await db.q(`UPDATE bnb_article SET "commentCount"=GREATEST(0,"commentCount"-1) WHERE "_id"=$1`, [r.article]);
+    for (const r of rows)
+        await db.q(`UPDATE bnb_article SET "commentCount"=GREATEST(0,"commentCount"-1) WHERE "_id"=$1`, [r.article]);
     return { deletedCount: rows.length };
 });
 route('POST', '/like-comment/:id', ['user', 'admin'], async (c) => {
@@ -529,7 +634,10 @@ route('POST', '/like-comment/:id', ['user', 'admin'], async (c) => {
     const likes: string[] = row.likes || [];
     const uid = c.user!.id;
     const next = likes.includes(uid) ? likes.filter((x) => x !== uid) : [...likes, uid];
-    const out = await c.db.q(`UPDATE bnb_comment SET likes=$2 WHERE "_id"=$1 RETURNING *`, [row._id, JSON.stringify(next)]);
+    const out = await c.db.q(`UPDATE bnb_comment SET likes=$2 WHERE "_id"=$1 RETURNING *`, [
+        row._id,
+        JSON.stringify(next),
+    ]);
     return clean(out[0]);
 });
 
@@ -537,7 +645,12 @@ route('POST', '/like-comment/:id', ['user', 'admin'], async (c) => {
 async function logLogin(db: Db, req: ApiRequest, type: string, user: string) {
     const info = uaInfo(req.ua);
     await db.q(`INSERT INTO bnb_loginlog("_id",type,browser,os,ip,"user") VALUES($1,$2,$3,$4,$5,$6)`, [
-        newId(), type, info.browser, info.os, req.ip, user,
+        newId(),
+        type,
+        info.browser,
+        info.os,
+        req.ip,
+        user,
     ]);
 }
 async function withUsers(db: Db, rows: Row[]) {
@@ -548,7 +661,9 @@ route('GET', '/admin-logs', ['admin'], async ({ db, req }) => {
     const page = toInt(req.query.page, 1, 1, 10000);
     const limit = toInt(req.query.limit, 100, 1, 1000);
     const total = (await db.q(`SELECT count(*)::int n FROM bnb_loginlog`))[0].n;
-    const rows = await db.q(`SELECT * FROM bnb_loginlog ORDER BY "createdAt" DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`);
+    const rows = await db.q(
+        `SELECT * FROM bnb_loginlog ORDER BY "createdAt" DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`
+    );
     return { items: await withUsers(db, rows), totalCount: total };
 });
 route('GET', '/recent-admin-logs', ['admin'], async ({ db }) => {
@@ -587,7 +702,12 @@ route('GET', '/files/captcha', null, async ({ req }) => {
     const prev = await readToken(req.cookies.cap);
     const codes: string[] = [...((prev?.cs as string[]) || []), code].slice(-4);
     const tok = await signToken({ cs: codes }, '10m');
-    return { status: 200, text: svg, contentType: 'image/svg+xml', cookies: [cookie('cap', tok, { maxAge: 600, httpOnly: true })] } as ApiResponse;
+    return {
+        status: 200,
+        text: svg,
+        contentType: 'image/svg+xml',
+        cookies: [cookie('cap', tok, { maxAge: 600, httpOnly: true })],
+    } as ApiResponse;
 });
 
 // ---- users -------------------------------------------------------------------------------------
@@ -669,8 +789,16 @@ route('GET', '/user/list', ['admin'], async ({ db, req }) => {
     const page = toInt(req.query.page, 1, 1, 10000);
     const limit = toInt(req.query.limit, 10, 1, 1000);
     const total = (await db.q(`SELECT count(*)::int n FROM bnb_user`))[0].n;
-    const rows = await db.q(`SELECT * FROM bnb_user ORDER BY "createdAt" DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`);
-    return { items: rows.map((r) => { const { password, ...x } = r; return clean(x); }), totalCount: total };
+    const rows = await db.q(
+        `SELECT * FROM bnb_user ORDER BY "createdAt" DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`
+    );
+    return {
+        items: rows.map((r) => {
+            const { password, ...x } = r;
+            return clean(x);
+        }),
+        totalCount: total,
+    };
 });
 route('DELETE', '/user/delete/:id', ['admin'], async ({ db, params, user }) => {
     if (params[0] === user!.id) throw bad('不能删除自己');
@@ -694,12 +822,14 @@ route('PUT', '/user/update-status', ['admin'], async ({ db, req, user }) => {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 route('GET', '/rss', null, async ({ db, req }) => {
     const cfg = await getConfig(db);
-    const rows = await db.q(`SELECT * FROM bnb_article WHERE "isDraft"=false AND "isDeleted"=false ORDER BY "createdAt" DESC LIMIT 50`);
+    const rows = await db.q(
+        `SELECT * FROM bnb_article WHERE "isDraft"=false AND "isDeleted"=false ORDER BY "createdAt" DESC LIMIT 50`
+    );
     const host = req.query.__host || cfg.siteDomain || '';
     const items = rows
         .map(
             (a) =>
-                `<item><title>${esc(a.title)}</title><link>${esc(host)}/blog/articles/${a._id}</link><guid>${esc(host)}/blog/articles/${a._id}</guid><pubDate>${new Date(a.createdAt).toUTCString()}</pubDate><description>${esc(a.content)}</description></item>`
+                `<item><title>${esc(a.title)}</title><link>${esc(host)}/blog/articles/${a._id}</link><guid>${esc(host)}/blog/articles/${a._id}</guid><pubDate>${new Date(a.createdAt).toUTCString()}</pubDate><description>${esc(cleanArticleHtml(a.content))}</description></item>`
         )
         .join('');
     return {
@@ -719,9 +849,10 @@ async function ensureAdmin(db: Db) {
     const account = process.env.ADMIN_ACCOUNT;
     const pw = process.env.ADMIN_PASSWORD;
     if (!account || !pw) return;
-    await db.q(`INSERT INTO bnb_user("_id",type,username,account,avatar,password) VALUES($1,'admin',$2,$2,'/static/avatar.png',$3) ON CONFLICT DO NOTHING`, [
-        newId(), account, hashPassword(pw),
-    ]);
+    await db.q(
+        `INSERT INTO bnb_user("_id",type,username,account,avatar,password) VALUES($1,'admin',$2,$2,'/static/avatar.png',$3) ON CONFLICT DO NOTHING`,
+        [newId(), account, hashPassword(pw)]
+    );
 }
 
 export async function handleApi(req: ApiRequest): Promise<ApiResponse> {
@@ -740,7 +871,11 @@ export async function handleApi(req: ApiRequest): Promise<ApiResponse> {
                 }
             }
         }
-        if (!match) return { status: pathMatched ? 405 : 404, json: { statusCode: pathMatched ? 405 : 404, message: 'Not Found' } };
+        if (!match)
+            return {
+                status: pathMatched ? 405 : 404,
+                json: { statusCode: pathMatched ? 405 : 404, message: 'Not Found' },
+            };
         db = await openDb();
         if (!ready) ready = ensureSchema(db).then(() => ensureAdmin(db!));
         await ready.catch((e) => {
@@ -758,7 +893,8 @@ export async function handleApi(req: ApiRequest): Promise<ApiResponse> {
         const ctx: Ctx = { req, db, user, params: m.slice(1).map(decodeURIComponent) };
         if (roles && !roles.includes('all')) requireRole(ctx, ...roles);
         const out = await fn(ctx);
-        if (out && typeof out === 'object' && 'status' in out && ('json' in out || 'text' in out)) return out as ApiResponse;
+        if (out && typeof out === 'object' && 'status' in out && ('json' in out || 'text' in out))
+            return out as ApiResponse;
         return { status: 200, json: out ?? null };
     } catch (e: any) {
         if (e instanceof HttpError) return { status: e.status, json: { statusCode: e.status, message: e.message } };

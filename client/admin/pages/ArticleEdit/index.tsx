@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Router, { useRouter } from 'next/router';
 import { Form, Input, Button, message, Select, Spin, Popover, Table, Popconfirm, Radio, Space } from 'antd';
 import { ArrowLeftOutlined, HistoryOutlined, SendOutlined } from '@ant-design/icons';
@@ -7,7 +7,6 @@ import isLength from 'validator/lib/isLength';
 import style from './style.module.scss';
 import dynamic from 'next/dynamic';
 import { wrapper } from '@blog/client/redux/store';
-import UploadImageButton from '@blog/client/admin/components/UploadImageButton';
 import { useFetchCategoriesMutation } from '../Categories/service';
 import { useCreateArticleMutation, useFetchArticleMutation, useUpdateArticleMutation } from '../Articles/service';
 import {
@@ -30,6 +29,7 @@ export default function Index(props: any) {
 
     const router = useRouter();
     const [form] = Form.useForm();
+    const [htmlMode, setHtmlMode] = useState(false);
     const [fetchArticle, { isLoading }] = useFetchArticleMutation();
     const [fetchCategories, { data: categories = [], isLoading: categoryLoading }] = useFetchCategoriesMutation();
     const [createArticle, { isLoading: createLoading }] = useCreateArticleMutation();
@@ -87,14 +87,16 @@ export default function Index(props: any) {
 
     const publish = (data: { content?: any; id?: any }) => {
         const { id } = data;
-        if (!isLength(data?.content, { min: 1, max: 15000 })) {
-            return message.error('文章详情不能为空，且最多15000个字符!');
+        if (!isLength(data?.content, { min: 1, max: 2000000 })) {
+            return message.error('文章详情不能为空，且最多2000000个字符!');
         }
         const p = id ? updateArticle({ id, data: omit(data, 'id') } as any) : createArticle(data);
-        p.then(() => {
-            message.success('提交成功 ！');
-            Router.push('/admin/content/articles');
-        });
+        p.unwrap()
+            .then(() => {
+                message.success('提交成功 ！');
+                Router.push('/admin/content/articles');
+            })
+            .catch((error) => message.error(error?.data?.message || '提交失败，请重试'));
     };
 
     const categoryOptions =
@@ -226,14 +228,8 @@ export default function Index(props: any) {
                                 <TextArea placeholder="请输入标题" rows={1} style={{ textAlign: 'center' }} />
                             </Form.Item>
                             <div className={style.lay}>
-                                <Form.Item
-                                    required={true}
-                                    label="封面图片"
-                                    name="screenshot"
-                                    rules={[{ required: true, message: '封面图片不能为空!' }]}
-                                    extra="图片上传格式支持 JPEG、JPG、PNG"
-                                >
-                                    <UploadImageButton></UploadImageButton>
+                                <Form.Item label="封面图片链接（可选）" name="screenshot">
+                                    <Input type="url" placeholder="https://..." />
                                 </Form.Item>
                                 <div>
                                     <Form.Item name="isDraft" label="状态">
@@ -266,12 +262,15 @@ export default function Index(props: any) {
                                     </Form.Item>
                                 </div>
                             </div>
+                            <Button htmlType="button" onClick={() => setHtmlMode(!htmlMode)}>
+                                {htmlMode ? '切换到富文本编辑' : '编辑 HTML（可粘贴视频代码）'}
+                            </Button>
                             <Form.Item
                                 name="content"
                                 label="文章内容"
                                 rules={[{ required: true, message: '内容不能为空' }]}
                             >
-                                <JEditor></JEditor>
+                                {htmlMode ? <TextArea rows={12} /> : <JEditor />}
                             </Form.Item>
                         </div>
                     </Form>

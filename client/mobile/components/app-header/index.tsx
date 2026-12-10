@@ -47,7 +47,7 @@ export const AppHeader = () => {
                             }}
                         ></SunIcon>
                     )}
-                    <a href="https://github.com/bs32g1038" target="__blank">
+                    <a href={config?.github} target="_blank" rel="noopener noreferrer">
                         <GithubIcon name="github" width="18px" height="18px" className={style.githubIcon}></GithubIcon>
                     </a>
                 </div>

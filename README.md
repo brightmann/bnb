@@ -1,122 +1,15 @@
-<h1 align="center">Node Blog</h1>
+# bnb on Cloudflare
 
-<div align="center">
-
-💨 A simple, fast and easy-to-use blog 🚀
-
-⚠️ Caution: Working in progress - It's not production ready 🚧
-
-[![Actions Status](https://github.com/bs32g1038/node-blog/workflows/Node%20Blog%20CI/badge.svg)](https://github.com/bs32g1038/node-blog/actions) [![Actions Status](https://github.com/bs32g1038/node-blog/workflows/Release%20Docker%20CI/badge.svg)](https://github.com/bs32g1038/node-blog/actions)
-[![Coverage Status](https://coveralls.io/repos/github/bs32g1038/node-blog/badge.svg?branch=master)](https://coveralls.io/github/bs32g1038/node-blog?branch=master)
-![GitHub](https://img.shields.io/github/license/bs32g1038/node-blog.svg)
-
-</div>
-
-<p align="center" dir="auto">
-<img src="https://github.com/bs32g1038/node-blog/raw/master/docs/images/home.png?raw=true" alt="博客首页" style="max-width: 100%;width: 620px;">
-</p>
-
-## Features
-
-* 🌙☀ Theme: Support light and dark themes
-* 🐐 APi: Node-blog through Nodejs and express provide the Restful API
-* 🚜 Database: Data stored in Mongodb，Driven by Mongoose
-* 🔨 Powerful build: Use powerful webpack to build projects
-* 🍓 Framework support: React, Ant design, Express, Typescript, ...
-* 🌲 Nextjs: Support server-side render
-* 📲 Responsive: Responsive layout for mobile-side
-* ⚙️ Best Practices: Solid workflow to make your code healthy
-* ......
-
-## Structure
-```
-ROOT
-│
-├─server // provide blog server api, based one nodejs, mongodb
-│
-client // client ui
-│
-├──web // front-end ui
-│
-├──admin // admin ui
-│
-├─docker-compose.yml // docker-compose config file
-```
-
-## Todo
-- [x] Article tags
-- [x] Writing new article in browser
-- [x] Comments
-- [x] Search support
-- [x] Mobile web support
-- [x] Light theme &  Dark theme
-- [x] Article draft record
-- [x] Other support ...
-
-## Development
-
-**1，clone code**
-```
-git clone https://github.com/bs32g1038/node-blog.git
-```
-
-**2，install**
-```
-cd **
-npm install
-```
-
-**3，init database data**
-```
-// this will generate the faker data to database
-npm run init:dev:data
-```
-
-**4，run app**
-```
-npm run dev     // development mode
-```
-
-**4, build dist**
-```
-npm run build   // build dist for server and client
-```
+This branch runs the bnb blog on Cloudflare Workers. It uses Next.js and OpenNext, with a PostgreSQL API in `cf/` instead of the original NestJS/Mongoose API. The original `master` branch still uses MongoDB. This branch does not switch between the two databases or import MongoDB data.
 
 ## Deploy
 
-The project has integrated related suites, such as client ui, dockerfile, docker-compose.yml. So you can easy to deploy the project.
+Use Node.js 22 and `npm ci --legacy-peer-deps --ignore-scripts`. Run `npm run cf:build` to build for Workers. The `Deploy to Cloudflare` workflow runs on pushes to `cloudflare` and can also be started manually. It uses the GitHub repository secret `CLOUDFLARE_API_TOKEN`.
 
-* First: I recommend that you debug locally and make changes to configuration information, such as database information and personal information.
+Set the Worker's `DATABASE_URL` to a PostgreSQL connection string and `JWT_TOKEN_SECRET_KEY` to a strong random value. Set `ADMIN_ACCOUNT` and `ADMIN_PASSWORD` to initialize the first administrator. The API creates its `bnb_` tables on startup. The initialization password does not overwrite an existing account. Do not commit secrets.
 
-* Secondly: you can choice the docker to deploy this project. It is very esay. you only ```pull``` the project to your server and install ```docker```, and run ```docker-compose build``` command, and run ```docker-compose up -d``` command
+## Use the blog
 
-**However!!!⚠**
+Open `/blog` for the published posts, `/blog/rss` for the feed, or `/admin/login` for the admin editor. The editor supports Chinese text and an HTML mode for video iframes. YouTube, Youku and Videa embed URLs are allowed; scripts and event handlers are removed from public posts. Cover images are optional and can use an HTTPS image link. File uploads, account registration, email notifications and GitHub sign-in are not enabled in this deployment.
 
-If you don't want to use docker, you must to ```cd``` the current item and run ```npm install or yarn install``` command.
-
-At the same time, when finish install, you need to run ```npm run start:prod``` command.
-
-Besides, you may need to install ```mongodb```,before you run the application.
-
-## Environment dependence
-
-Operating System: Linux, OS X or Windows.
-
-Node.js Runtime: 20.x or newer; it is recommended that you use LTS Releases.
-
-database: mongdb 5.x or newer;
-
-## Browsers support
-
-Modern browsers.
-
-| [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/edge/edge_48x48.png" alt="Edge" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Edge | [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/firefox/firefox_48x48.png" alt="Firefox" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Firefox | [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/chrome/chrome_48x48.png" alt="Chrome" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Chrome | [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/safari/safari_48x48.png" alt="Safari" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Safari | [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/opera/opera_48x48.png" alt="Opera" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Opera |
-| --- | --- | --- | --- | --- |
-| Edge | last 2 versions | last 2 versions | last 2 versions | last 2 versions |
-
-## Thank you：
-
-If you think these contents are useful to you, please add a "Star" at the top right. This is the encouragement to me, thank you!
-
-# License
-MIT
+Original project: [Node Blog](https://github.com/bs32g1038/node-blog). See [LICENSE](LICENSE).

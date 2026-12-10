@@ -44,7 +44,6 @@ const editorConfiguration = {
         'indent',
         '|',
         'codeblock',
-        'imageUpload',
         'blockQuote',
         'insertTable',
         'undo',

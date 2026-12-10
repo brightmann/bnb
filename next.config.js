@@ -12,6 +12,7 @@ module.exports = {
             { source: '/blog/articles/:id', destination: '/blog/article?id=:id' },
             { source: '/m/blog/articles/:id', destination: '/m/blog/article?id=:id' },
             { source: '/blog/rss', destination: '/api/rss' },
+            { source: '/m/blog/rss', destination: '/api/rss' },
         ];
     },
     webpack: (config, { buildId, dev, isServer, defaultLoaders, webpack }) => {

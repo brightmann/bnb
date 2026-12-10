@@ -89,12 +89,12 @@ export const CommentForm = (props: Props) => {
                                     <Button
                                         fill="none"
                                         size="small"
-                                        onClick={() =>
+                                        onClick={() => {
                                             Toast.show({
                                                 content:
                                                     '发布评论时，请遵守您所在国家和中华人民共和国的法律法规，禁止发布政治相关内容；评论内容应该和所在页面的内容相关，禁止一切无意义和严重跑题的内容；请尊重他人，友好评论，请像和他人面对面谈话时一样保持对他人的尊重；禁止发布商业广告。',
-                                            })
-                                        }
+                                            });
+                                        }}
                                     >
                                         《内容规范》
                                     </Button>
@@ -141,7 +141,9 @@ export const CommentForm = (props: Props) => {
                                             size="small"
                                             className={style.submitBtn}
                                             loading={buttonLoading}
-                                            onClick={() => submit()}
+                                            onClick={() => {
+                                                submit();
+                                            }}
                                         >
                                             发 布
                                         </Button>
