@@ -2,10 +2,13 @@
 const path = require('path');
 const { dependencies } = require('./package.json');
 
+// Bundle ESM-only dependencies used by Nest's CommonJS entry point.
+const bundled = ['antd', 'rxjs', 'arctic', 'nanoid', 'sanitize-html'];
+
 const resolve = (dir) => path.resolve(__dirname, dir);
 
 module.exports = {
-    serverExternalPackages: Object.keys(dependencies).filter((name) => !['antd', 'rxjs'].includes(name)),
+    serverExternalPackages: Object.keys(dependencies).filter((name) => !bundled.includes(name)),
     experimental: { cpus: 1, webpackBuildWorker: true },
     outputFileTracingIncludes: { '/api/**': ['./node_modules/@napi-rs/canvas-linux-x64-gnu/**/*', './node_modules/@canvas-fonts/helveticaneue/**/*'] },
     async redirects() { return [{ source: '/', destination: '/blog', permanent: false }]; },
@@ -17,7 +20,7 @@ module.exports = {
         { source: '/m/blog/page/:page(\\d+)', destination: '/m/blog?page=:page' },
         { source: '/static/images/:path*', destination: '/assets/images/:path*' },
     ]; },
-    transpilePackages: ['antd-mobile'],
+    transpilePackages: ['antd-mobile', 'arctic', 'nanoid', 'sanitize-html', 'htmlparser2'],
     webpack: (config, { buildId, dev, isServer, defaultLoaders, webpack }) => {
         // Nest and Mongoose inspect class names and constructor source at runtime.
         if (isServer) config.optimization.minimize = false;

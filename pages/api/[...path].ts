@@ -28,7 +28,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             );
         console.error('bnb API startup failed:', failure.name, known?.[0] || 'see sanitized stack', {
             missing,
-            frames: failure.stack?.split('\n').slice(1, 5),
+            code: /^[A-Z][A-Z0-9_]+$/.test(String((failure as NodeJS.ErrnoException).code))
+                ? (failure as NodeJS.ErrnoException).code
+                : undefined,
         });
         res.status(503).json({ message: 'Blog API unavailable' });
     }
