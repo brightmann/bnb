@@ -62,10 +62,12 @@ const Item = (props: any) => {
                 )}
             </div>
             <div className={style.itemRight}>
-                <div className={style.thumbImgWrap}>
-                    <Image src={item.screenshot} preview={false} alt="" />
-                </div>
-                <div title={item.title + ' 访问趋势'} style={{ height: '28px', width: '100%' }}>
+                {item.screenshot?.trim() && (
+                    <div className={style.thumbImgWrap}>
+                        <Image src={item.screenshot} preview={false} alt="" />
+                    </div>
+                )}
+                <div title={item.title + ' 访问趋势'} style={{ height: '28px', width: '160px' }}>
                     <TinyArea {...config} />
                 </div>
             </div>
