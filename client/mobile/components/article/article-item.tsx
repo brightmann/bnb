@@ -35,14 +35,16 @@ export default function ArticleItem(props: Props) {
     }, [refetch, refreshCommentListTag]);
     return (
         <div className={style.article}>
-            <div className={style.media}>
-                <div
-                    className={style.mediaContent}
-                    style={{
-                        backgroundImage: `url(${article.screenshot})`,
-                    }}
-                ></div>
-            </div>
+            {article.screenshot?.trim() && (
+                <div className={style.media}>
+                    <div
+                        className={style.mediaContent}
+                        style={{
+                            backgroundImage: `url(${article.screenshot})`,
+                        }}
+                    ></div>
+                </div>
+            )}
             <div className={style.articleMeta}>
                 <Link href={`/blog/articles/${article._id}`} passHref={true}>
                     <h2 className={style.articleTitle}>{article.title}</h2>
