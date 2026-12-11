@@ -6,7 +6,7 @@ export const createArticleZodSchema = z
         _id: z.string(),
         isDraft: z.boolean(),
         title: z.string().trim().min(1).max(80),
-        content: z.string().trim().min(1).max(15000),
+        content: z.string().trim().min(1).max(250_000),
         screenshot: z.string().trim().max(100),
         category: z.string().refine(mongoose.Types.ObjectId.isValid),
         tags: z.array(z.string().trim()).max(3),
@@ -23,7 +23,7 @@ export type CreateArticleDto = z.infer<typeof createArticleZodSchema>;
 export const updateArticleZodSchema = z
     .object({
         title: z.string().trim().min(1).max(80),
-        content: z.string().trim().min(1).max(15000),
+        content: z.string().trim().min(1).max(250_000),
         screenshot: z.string().trim().max(100),
         category: z.string().refine(mongoose.Types.ObjectId.isValid),
         tags: z.array(z.string().trim()).max(3),
