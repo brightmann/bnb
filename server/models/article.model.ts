@@ -26,7 +26,7 @@ export class Article {
     @Prop({ maxlength: 80, trim: true, required: true })
     title!: string;
 
-    @Prop({ maxlength: 15000, trim: true, required: true })
+    @Prop({ maxlength: 250_000, trim: true, required: true })
     content!: string;
 
     @Prop({ maxlength: 100, trim: true })
