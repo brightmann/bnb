@@ -205,7 +205,7 @@ export default function Index(props: any) {
                     <Form
                         form={form}
                         layout="vertical"
-                        initialValues={{ content: '', isDraft: true }}
+                        initialValues={{ content: '', isDraft: false }}
                         onValuesChange={onValuesChange}
                         onFinish={(vals) => {
                             form.validateFields().then(() => {
