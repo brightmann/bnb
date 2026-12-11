@@ -46,6 +46,10 @@ export async function createApplication(module: Type<any>) {
             resave: false, //don't save session if unmodified
         })
     );
+    if (isVercel) {
+        // Rich text is sent as HTML in JSON; Chinese characters take multiple bytes in UTF-8.
+        app.use(['/api/articles', '/api/drafts'], json({ limit: '2mb' }));
+    }
     app.use(json({ limit: isVercel ? '64kb' : '20mb' }));
     if (!isVercel) {
         app.useStaticAssets(assetsPath, { prefix: '/static/' });
@@ -55,4 +59,3 @@ export async function createApplication(module: Type<any>) {
     app.useGlobalFilters(new AllExceptionsFilter());
     return app;
 }
-
