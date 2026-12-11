@@ -7,7 +7,7 @@ import { IArticelModel, Article } from '@blog/server/models/article.model';
 import { InjectModel } from '@nestjs/mongoose';
 import sanitizeHtml from 'sanitize-html';
 
-const cleanContent = (content: string) => sanitizeHtml(content, {
+const cleanContent = (content: string) => sanitizeHtml(content.replace(/(<img[^>]+src=["'])http:\/\//gi, '$1https://'), {
     allowedTags: [...sanitizeHtml.defaults.allowedTags, 'img', 'iframe', 'figure', 'figcaption'],
     allowedAttributes: { ...sanitizeHtml.defaults.allowedAttributes,
         iframe: ['src', 'title', 'width', 'height', 'allow', 'allowfullscreen', 'loading'],
