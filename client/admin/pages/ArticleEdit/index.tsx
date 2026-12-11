@@ -3,7 +3,6 @@ import Router, { useRouter } from 'next/router';
 import { Form, Input, Button, message, Select, Spin, Popover, Table, Popconfirm, Radio, Space } from 'antd';
 import { ArrowLeftOutlined, HistoryOutlined, SendOutlined } from '@ant-design/icons';
 import Link from 'next/link';
-import isLength from 'validator/lib/isLength';
 import style from './style.module.scss';
 import dynamic from 'next/dynamic';
 import { wrapper } from '@blog/client/redux/store';
@@ -84,10 +83,11 @@ export default function Index(props: any) {
         }
     }, [fetchDraft, fetchArticle, form, id, type]);
 
-    const publish = (data: { content?: any; id?: any }) => {
+    const publish = (data: { content?: string; id?: string }) => {
         const { id } = data;
-        if (!isLength(data?.content, { min: 1, max: 15000 })) {
-            return message.error('文章详情不能为空，且最多15000个字符!');
+        const contentLength = data.content?.trim().length ?? 0;
+        if (contentLength < 1 || contentLength > 250_000) {
+            return message.error('文章详情不能为空，且最多250,000个字符（含格式）!');
         }
         const p = id ? updateArticle({ id, data: omit(data, 'id') } as any) : createArticle(data);
         p.unwrap().then(() => {
