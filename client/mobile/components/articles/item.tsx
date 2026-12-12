@@ -35,11 +35,13 @@ const Item = (props: any) => {
     };
     return (
         <div className={style.item + ' loader'}>
-            <div className={style.itemRight}>
-                <div className={style.thumbImgWrap}>
-                    <Image src={item.screenshot} alt="" />
+            {item.screenshot?.trim() && (
+                <div className={style.itemRight}>
+                    <div className={style.thumbImgWrap}>
+                        <Image src={item.screenshot} alt="" />
+                    </div>
                 </div>
-            </div>
+            )}
             <div className={style.itemLeft}>
                 <Link href={`/m/blog/articles/${item._id}`} passHref={true}>
                     <h2>{item.title}</h2>
